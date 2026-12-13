@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd6e4">
+  <title>Happy Birthday 💖</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💖</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Dancing+Script:wght@600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- dreamy background -->
+  <div class="blobs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="stars" aria-hidden="true"></div>
+  <div id="bg-hearts" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <button id="music-btn" class="music-btn hidden" aria-label="Toggle music">
+    <span class="bars"><i></i><i></i><i></i><i></i></span>
+  </button>
+  <div id="progress" class="hidden" aria-hidden="true"><i>♥</i><i>♥</i><i>♥</i><i>♥</i></div>
+
+  <!-- ============ INTRO: the envelope ============ -->
+  <section id="intro" class="page active">
+    <div class="inner">
+      <span class="eyebrow" id="intro-eyebrow">A little something for you</span>
+      <h1 class="title" id="intro-title">You've got mail</h1>
+
+      <div class="env" id="env">
+        <div class="env-back"></div>
+        <div class="env-card">
+          <div class="env-photo"><img id="intro-photo" alt=""></div>
+          <p class="script">Happy Birthday</p>
+          <p class="her-name name-tag"></p>
+        </div>
+        <div class="env-front"></div>
+        <div class="env-flap"></div>
+        <button class="seal" id="seal" aria-label="Open the envelope">♥</button>
+      </div>
+
+      <p class="sub" id="intro-sub">Tap the heart seal to open it</p>
+      <button class="btn hidden" id="begin-btn">Let the celebration begin ✨</button>
+      <small class="hint">🔊 turn your sound on</small>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 1: BALLOONS over photo ============ -->
+  <section id="p1" class="page">
+    <div class="inner">
+      <span class="eyebrow">Surprise 1 of 4</span>
+      <h2 class="title">Pop the balloons</h2>
+      <p class="sub">They're hiding a secret message… and something else 👀</p>
+
+      <div class="frame reveal-frame">
+        <img id="balloon-photo" class="reveal-photo" alt="">
+        <div id="balloon-area"></div>
+      </div>
+
+      <div id="secret-word"></div>
+      <p id="balloon-done" class="message hidden"></p>
+      <button class="btn next hidden" data-next="p2">Next surprise →</button>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2: CAKE ============ -->
+  <section id="p2" class="page">
+    <div class="inner">
+      <span class="eyebrow">Surprise 2 of 4</span>
+      <h2 class="title">Make a wish</h2>
+      <p class="sub" id="cake-hint">Close your eyes, make a wish… then tap the flames to blow out the candles</p>
+
+      <div class="panel cake-panel">
+        <div class="garland" aria-hidden="true"></div>
+        <div class="cake-wrap">
+          <div class="cake">
+            <div class="topper" aria-hidden="true">Happy Birthday</div>
+            <div class="candles" id="candles"></div>
+            <div class="tier top"></div>
+            <div class="tier bottom"></div>
+            <div class="plate"></div>
+          </div>
+        </div>
+        <button class="btn ghost" id="mic-btn">🎤 Or blow into your mic</button>
+      </div>
+
+      <p id="wish-msg" class="message hidden"></p>
+      <button class="btn next hidden" data-next="p3">Next surprise →</button>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3: CATCH HEARTS ============ -->
+  <section id="p3" class="page">
+    <div class="inner">
+      <span class="eyebrow">Surprise 3 of 4</span>
+      <h2 class="title">Catch my love</h2>
+      <p class="sub">Catch <b id="goal"></b> hearts. Each one is a reason I love you</p>
+
+      <div id="game" class="frame">
+        <img id="game-photo" class="game-photo" alt="">
+        <div class="meter"><span id="meter-fill"></span></div>
+        <div id="score">💖 0</div>
+        <div id="basket">🧺</div>
+        <div id="game-overlay" class="overlay">
+          <div>
+            <div class="big">💘</div>
+            <p>Slide your finger (or mouse)<br>to move the basket</p>
+            <button class="btn" id="game-start">Start ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="reason-pop" class="reason-pop"></div>
+      <ul id="reasons-list" class="reasons-list hidden"></ul>
+      <button class="btn next hidden" data-next="p4">Last surprise →</button>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 4: MEMORIES + GIFT ============ -->
+  <section id="p4" class="page">
+    <div class="inner">
+      <span class="eyebrow">Surprise 4 of 4</span>
+      <h2 class="title">Our little memories</h2>
+      <p class="sub">Tap a photo to flip it over</p>
+      <div id="polaroids"></div>
+
+      <div class="panel gift-area">
+        <h3 class="title small">One last thing…</h3>
+        <p class="sub" id="gift-hint">Tap the gift 3 times to open it 🎁</p>
+        <div class="gift-stage">
+          <div class="gift-photo" id="gift-photo">
+            <div class="ring"></div>
+            <img id="gift-img" alt="">
+            <span class="gift-caption" id="gift-caption"></span>
+          </div>
+          <div id="gift" class="gift wiggle" role="button" aria-label="Open the gift">
+            <div class="lid"></div>
+            <div class="box"></div>
+          </div>
+        </div>
+        <button class="btn hidden" id="read-letter">Read your letter 💌</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FINAL LETTER ============ -->
+  <div id="letter-modal" class="modal hidden">
+    <div class="modal-bg" id="modal-bg"></div>
+    <div class="letter">
+      <button class="close" id="letter-close" aria-label="Close">×</button>
+      <div class="letter-photo"><img id="letter-img" alt=""></div>
+      <div class="letter-body">
+        <h2 class="title">Happy Birthday, <span class="her-name"></span></h2>
+        <div id="letter-text"></div>
+        <p class="sign" id="signature"></p>
+        <button class="btn hidden" id="replay-btn">Start again ↺</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
