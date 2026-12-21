@@ -248,12 +248,55 @@
   function stopSynth() { clearInterval(synthTimer); synthTimer = null; }
 
   const musicBtn = $('#music-btn');
+
+  /* The song from YouTube (config: youtubeSong). A small player plays it behind the page;
+     if YouTube can't play (offline, blocked, embedding disabled) the music box plays instead. */
+  const YT_ID = (() => {
+    const s = String(C.youtubeSong || '').trim();
+    const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/) || s.match(/^([\w-]{11})$/);
+    return m ? m[1] : null;
+  })();
+  const Tube = { player: null, ready: false, failed: !YT_ID, vol: 80 };
+  if (YT_ID) {
+    window.onYouTubeIframeAPIReady = () => {
+      const start = Math.max(0, C.youtubeStart | 0);
+      Tube.player = new YT.Player('yt-player', {
+        width: 200, height: 200, videoId: YT_ID, host: 'https://www.youtube-nocookie.com',
+        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, start },
+        events: {
+          onReady: () => {
+            Tube.ready = true;
+            Tube.player.setVolume(Tube.vol);
+            if (Music.on && Music.mode === 'yt') Tube.player.playVideo();
+          },
+          onStateChange: e => {
+            if (e.data === YT.PlayerState.ENDED) { Tube.player.seekTo(start, true); Tube.player.playVideo(); } // loop
+          },
+          onError: () => { Tube.failed = true; if (Music.on && Music.mode === 'yt') { Music.mode = 'synth'; startSynth(); } }
+        }
+      });
+    };
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.onerror = () => { Tube.failed = true; };
+    document.head.appendChild(tag);
+  }
+
   const Music = {
     on: false, mode: null, audio: null,
     start() {
       ensureCtx();
       this.on = true;
-      if (C.musicFile && this.mode !== 'synth') {
+      if (!Tube.failed) {
+        this.mode = 'yt';
+        if (Tube.ready) Tube.player.playVideo();
+        // if YouTube still hasn't started after a while, fall back to the music box
+        clearTimeout(this.ytCheck);
+        this.ytCheck = setTimeout(() => {
+          const st = Tube.ready ? Tube.player.getPlayerState() : -2;
+          if (this.on && this.mode === 'yt' && st !== 1 && st !== 3) { this.mode = 'synth'; startSynth(); }
+        }, 9000);
+      } else if (C.musicFile && this.mode !== 'synth') {
         if (!this.audio) {
           this.audio = new Audio(C.musicFile);
           this.audio.loop = true;
@@ -271,12 +314,18 @@
     stop() {
       this.on = false;
       if (this.audio) this.audio.pause();
+      if (Tube.ready) Tube.player.pauseVideo();
       stopSynth();
       this.ui();
     },
-    toggle() { this.on ? this.stop() : this.start(); },
+    toggle() {
+      if (this.on) return this.stop();
+      if (this.mode === 'synth' && !Tube.failed) this.mode = null; // tapping play gives YouTube another go
+      this.start();
+    },
     duck(down) {
       if (this.audio && this.mode === 'file') this.audio.volume = down ? 0.08 : 0.55;
+      if (Tube.ready) Tube.player.setVolume(down ? 12 : Tube.vol);
       if (bgGain) bgGain.gain.setTargetAtTime(down ? 0.08 : 0.7, actx.currentTime, 0.3);
     },
     ui() {
@@ -285,9 +334,10 @@
     }
   };
   musicBtn.addEventListener('click', () => Music.toggle());
+  if (/[?&]debug/.test(location.search)) window.__music = { Music, Tube };
   document.addEventListener('visibilitychange', () => {
     if (!Music.on) return;
-    if (document.hidden) { if (Music.audio) Music.audio.pause(); stopSynth(); }
+    if (document.hidden) { if (Music.audio) Music.audio.pause(); if (Tube.ready) Tube.player.pauseVideo(); stopSynth(); }
     else Music.start();
   });
 

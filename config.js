@@ -47,7 +47,13 @@ window.CONFIG = {
     "I'll love you today, tomorrow, and every birthday after this. 💫"
   ],
 
-  /* ---------- MUSIC ----------
+  /* ---------- THE SONG (from YouTube) ----------
+     Paste the YouTube link of the song. It starts when the rose page opens
+     and plays through the whole story. youtubeStart = second to start from. */
+  youtubeSong: "https://youtube.com/shorts/1KxlD0894iU",
+  youtubeStart: 0,
+
+  /* ---------- MUSIC (backup) ----------
      Put your favourite song in the "music" folder as "song.mp3".
      If the file isn't found, a built-in music-box tune plays instead. */
   musicFile: "music/song.mp3"

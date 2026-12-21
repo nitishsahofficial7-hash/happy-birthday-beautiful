@@ -430,3 +430,6 @@ h1.title { font-size: clamp(2.6rem, 10vw, 4rem); }
 /* preview helper: ?still jumps every animation to its end (for screenshots) */
 .still *, .still *::before, .still *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
 .bq-title span { background: linear-gradient(100deg, var(--rose-deep), var(--rose) 50%, #ff7aa2); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 .02em; }
+
+/* the YouTube song player: kept out of sight behind the page */
+#yt-wrap { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
