@@ -47,16 +47,8 @@ window.CONFIG = {
     "I'll love you today, tomorrow, and every birthday after this. 💫"
   ],
 
-  /* ---------- THE SONG (from YouTube) ----------
-     Paste the YouTube link of the song. It starts on the first page (after her
-     first tap), rises in gently, and fades out after the bouquet page.
-     songVolume: 0–100 (kept low and soft). youtubeStart = second to start from. */
-  youtubeSong: "https://youtube.com/shorts/1KxlD0894iU",
-  youtubeStart: 0,
-  songVolume: 35,
-
-  /* ---------- MUSIC (backup) ----------
-     Put your favourite song in the "music" folder as "song.mp3".
-     If the file isn't found, a built-in music-box tune plays instead. */
+  /* ---------- MUSIC ----------
+     A soft built-in music-box melody plays quietly from her first tap.
+     To use your own soft song instead, put it in the "music" folder as "song.mp3". */
   musicFile: "music/song.mp3"
 };
