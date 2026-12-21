@@ -433,3 +433,6 @@ h1.title { font-size: clamp(2.6rem, 10vw, 4rem); }
 
 /* the YouTube song player: kept out of sight behind the page */
 #yt-wrap { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
+.tap-hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 5; padding: .5rem 1.1rem; border-radius: 999px; background: rgba(255,255,255,.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--rose-deep); font-weight: 800; font-size: .85rem; white-space: nowrap; box-shadow: 0 6px 18px -8px rgba(176,43,92,.5); animation: hintIn 1s 1.2s both, pulse 2.2s 2.2s ease-in-out infinite; pointer-events: none; transition: opacity .6s; }
+.tap-hint.gone { opacity: 0; animation: none; }
+@keyframes hintIn { from { opacity: 0; transform: translate(-50%, 12px); } }

@@ -249,14 +249,82 @@
 
   const musicBtn = $('#music-btn');
 
-  /* The song from YouTube (config: youtubeSong). A small player plays it behind the page;
-     if YouTube can't play (offline, blocked, embedding disabled) the music box plays instead. */
+  /* ---------- the soft music box (plays after the song has faded out) ---------- */
+  let userMuted = false; // she pressed pause: don't start anything by ourselves
+  const Music = {
+    on: false, mode: null, audio: null,
+    start(fadeIn) {
+      if (!ensureCtx()) return;
+      this.on = true;
+      if (fadeIn && bgGain) { bgGain.gain.cancelScheduledValues(actx.currentTime); bgGain.gain.setValueAtTime(0.0001, actx.currentTime); bgGain.gain.exponentialRampToValueAtTime(0.6, actx.currentTime + 5); }
+      if (C.musicFile && this.mode !== 'synth') {
+        if (!this.audio) { this.audio = new Audio(C.musicFile); this.audio.loop = true; this.audio.volume = 0.45; }
+        this.audio.play().then(() => { this.mode = 'file'; }).catch(() => { this.mode = 'synth'; if (this.on) startSynth(); });
+      } else { this.mode = 'synth'; startSynth(); }
+      musicUI();
+    },
+    stop() { this.on = false; if (this.audio) this.audio.pause(); stopSynth(); musicUI(); },
+    duck(down) {
+      if (this.audio && this.mode === 'file') this.audio.volume = down ? 0.06 : 0.45;
+      if (bgGain) bgGain.gain.setTargetAtTime(down ? 0.06 : 0.6, actx.currentTime, 0.3);
+    }
+  };
+
+  /* ---------- the song, from YouTube (config: youtubeSong) ----------
+     Starts on the very first page (browsers need one tap first), rises in gently,
+     plays through the rose and the bouquet, then fades out as she goes to the cake. */
   const YT_ID = (() => {
     const s = String(C.youtubeSong || '').trim();
     const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/) || s.match(/^([\w-]{11})$/);
     return m ? m[1] : null;
   })();
-  const Tube = { player: null, ready: false, failed: !YT_ID, vol: 80 };
+  const SONG_VOL = Math.max(5, Math.min(100, C.songVolume || 35));
+  const SONG_PAGES = ['landing', 'rose', 'bouquet'];
+  const Tube = { player: null, ready: false, failed: !YT_ID };
+  const Song = {
+    state: 'idle', vol: 0, timer: null, want: false,
+    setVol(v) { this.vol = v; if (Tube.ready) Tube.player.setVolume(Math.round(v)); },
+    fade(to, ms, done) {
+      clearInterval(this.timer);
+      const from = this.vol, t0 = performance.now();
+      this.timer = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+        this.setVol(from + (to - from) * e);
+        if (k >= 1) { clearInterval(this.timer); if (done) done(); }
+      }, 50);
+    },
+    play() { // call from a tap
+      if (this.state === 'playing' || this.state === 'done') return;
+      if (Tube.failed) { this.state = 'done'; Music.start(true); return; }
+      const fresh = this.state === 'idle';
+      this.state = 'playing'; userMuted = false;
+      if (Tube.ready) { this.setVol(fresh ? 0 : this.vol); Tube.player.playVideo(); } else this.want = true;
+      this.fade(SONG_VOL, fresh ? 5000 : 1500);
+      clearTimeout(this.check); // if YouTube never starts, the music box steps in
+      this.check = setTimeout(() => {
+        const st = Tube.ready ? Tube.player.getPlayerState() : -2;
+        if (this.state === 'playing' && st !== 1 && st !== 3) { this.state = 'done'; Music.start(true); }
+      }, 10000);
+      musicUI();
+    },
+    pause() {
+      if (this.state !== 'playing') return;
+      this.state = 'paused';
+      this.fade(0, 600, () => { if (Tube.ready) Tube.player.pauseVideo(); });
+      musicUI();
+    },
+    end() { // slow fade out, then the music box rises in
+      if (this.state === 'done') return;
+      const was = this.state;
+      this.state = 'done';
+      musicUI();
+      if (was !== 'playing') return;
+      this.fade(0, 4500, () => {
+        if (Tube.ready) Tube.player.pauseVideo();
+        if (!userMuted) Music.start(true);
+      });
+    }
+  };
   if (YT_ID) {
     window.onYouTubeIframeAPIReady = () => {
       const start = Math.max(0, C.youtubeStart | 0);
@@ -266,13 +334,11 @@
         events: {
           onReady: () => {
             Tube.ready = true;
-            Tube.player.setVolume(Tube.vol);
-            if (Music.on && Music.mode === 'yt') Tube.player.playVideo();
+            Tube.player.setVolume(Math.round(Song.vol));
+            if (Song.want && Song.state === 'playing') Tube.player.playVideo();
           },
-          onStateChange: e => {
-            if (e.data === YT.PlayerState.ENDED) { Tube.player.seekTo(start, true); Tube.player.playVideo(); } // loop
-          },
-          onError: () => { Tube.failed = true; if (Music.on && Music.mode === 'yt') { Music.mode = 'synth'; startSynth(); } }
+          onStateChange: e => { if (e.data === YT.PlayerState.ENDED && Song.state === 'playing') { Tube.player.seekTo(start, true); Tube.player.playVideo(); } },
+          onError: () => { Tube.failed = true; if (Song.state === 'playing') { Song.state = 'done'; Music.start(true); } }
         }
       });
     };
@@ -282,63 +348,42 @@
     document.head.appendChild(tag);
   }
 
-  const Music = {
-    on: false, mode: null, audio: null,
-    start() {
-      ensureCtx();
-      this.on = true;
-      if (!Tube.failed) {
-        this.mode = 'yt';
-        if (Tube.ready) Tube.player.playVideo();
-        // if YouTube still hasn't started after a while, fall back to the music box
-        clearTimeout(this.ytCheck);
-        this.ytCheck = setTimeout(() => {
-          const st = Tube.ready ? Tube.player.getPlayerState() : -2;
-          if (this.on && this.mode === 'yt' && st !== 1 && st !== 3) { this.mode = 'synth'; startSynth(); }
-        }, 9000);
-      } else if (C.musicFile && this.mode !== 'synth') {
-        if (!this.audio) {
-          this.audio = new Audio(C.musicFile);
-          this.audio.loop = true;
-          this.audio.volume = 0.55;
-        }
-        this.audio.play()
-          .then(() => { this.mode = 'file'; })
-          .catch(() => { this.mode = 'synth'; if (this.on) startSynth(); });
-      } else {
-        this.mode = 'synth';
-        startSynth();
-      }
-      this.ui();
-    },
-    stop() {
-      this.on = false;
-      if (this.audio) this.audio.pause();
-      if (Tube.ready) Tube.player.pauseVideo();
-      stopSynth();
-      this.ui();
-    },
-    toggle() {
-      if (this.on) return this.stop();
-      if (this.mode === 'synth' && !Tube.failed) this.mode = null; // tapping play gives YouTube another go
-      this.start();
-    },
-    duck(down) {
-      if (this.audio && this.mode === 'file') this.audio.volume = down ? 0.08 : 0.55;
-      if (Tube.ready) Tube.player.setVolume(down ? 12 : Tube.vol);
-      if (bgGain) bgGain.gain.setTargetAtTime(down ? 0.08 : 0.7, actx.currentTime, 0.3);
-    },
-    ui() {
-      musicBtn.classList.toggle('playing', this.on);
-      musicBtn.setAttribute('aria-label', this.on ? 'Pause music' : 'Play music');
-    }
+  function musicUI() {
+    const on = Song.state === 'playing' || Music.on;
+    musicBtn.classList.toggle('playing', on);
+    musicBtn.setAttribute('aria-label', on ? 'Pause music' : 'Play music');
+  }
+  musicBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (Song.state === 'playing') { Song.pause(); userMuted = true; }
+    else if (Song.state === 'paused' || (Song.state === 'idle' && SONG_PAGES.includes(($('.page.active') || {}).id))) Song.play();
+    else if (Music.on) { Music.stop(); userMuted = true; }
+    else { userMuted = false; Music.start(); }
+  });
+  if (/[?&]debug/.test(location.search)) window.__music = { Music, Tube, Song };
+
+  // the first tap anywhere starts the song (browsers don't allow sound before a tap)
+  let tapped = false;
+  const firstTap = () => {
+    if (tapped) return;
+    tapped = true;
+    ensureCtx();
+    musicBtn.classList.remove('hidden');
+    const hint = $('#tap-hint'); if (hint) hint.classList.add('gone');
+    const page = ($('.page.active') || {}).id;
+    if (Song.state === 'idle' && SONG_PAGES.includes(page)) Song.play();
+    else if (Song.state !== 'playing' && !Music.on) Music.start(true);
   };
-  musicBtn.addEventListener('click', () => Music.toggle());
-  if (/[?&]debug/.test(location.search)) window.__music = { Music, Tube };
+  ['pointerup', 'click', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, firstTap, { capture: true }));
+
   document.addEventListener('visibilitychange', () => {
-    if (!Music.on) return;
-    if (document.hidden) { if (Music.audio) Music.audio.pause(); if (Tube.ready) Tube.player.pauseVideo(); stopSynth(); }
-    else Music.start();
+    if (document.hidden) {
+      if (Song.state === 'playing' && Tube.ready) Tube.player.pauseVideo();
+      if (Music.on) { if (Music.audio) Music.audio.pause(); stopSynth(); }
+    } else {
+      if (Song.state === 'playing' && Tube.ready) Tube.player.playVideo();
+      if (Music.on) Music.start();
+    }
   });
 
   // Happy Birthday tune (public domain), played when the candles go out
@@ -373,6 +418,7 @@
     $$('.page').forEach(p => p.classList.toggle('active', p.id === id));
     if (id === 'rose' && startRose) startRose();
     if (onEnter[id]) onEnter[id]();
+    if (!SONG_PAGES.includes(id)) Song.end(); // the song fades out after the bouquet
     const idx = ORDER.indexOf(id) - 1; // landing + rose come before the 5 story pages
     $$('#progress i').forEach((d, k) => d.classList.toggle('on', k < idx));
     $('#progress').classList.toggle('hidden', idx <= 0);
@@ -672,7 +718,7 @@
 
     $('#land-btn').addEventListener('click', () => {
       ensureCtx();
-      Music.start();
+      Song.play();
       musicBtn.classList.remove('hidden');
       sfx.sparkle();
       go('rose');
@@ -1020,7 +1066,7 @@
       nextAuto = lastNow + 1500;
     }
     $('#rose-out').addEventListener('click', zoomOut);
-    $('#rose-next').addEventListener('click', () => { sfx.click(); if (!Music.mode) Music.start(); musicBtn.classList.remove('hidden'); go('bouquet'); });
+    $('#rose-next').addEventListener('click', () => { sfx.click(); go('bouquet'); });
     addEventListener('resize', () => { if (active) { zoomed = false; cv.classList.remove('zoomed'); anim = null; layout(); } });
 
     const PHASES = [['stem', 0, 1.2], ['leaves', 1.2, 3.0], ['bloom', 3.0, DONE_T], ['love', DONE_T, 1e9]];

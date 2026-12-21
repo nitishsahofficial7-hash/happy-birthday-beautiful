@@ -48,10 +48,12 @@ window.CONFIG = {
   ],
 
   /* ---------- THE SONG (from YouTube) ----------
-     Paste the YouTube link of the song. It starts when the rose page opens
-     and plays through the whole story. youtubeStart = second to start from. */
+     Paste the YouTube link of the song. It starts on the first page (after her
+     first tap), rises in gently, and fades out after the bouquet page.
+     songVolume: 0–100 (kept low and soft). youtubeStart = second to start from. */
   youtubeSong: "https://youtube.com/shorts/1KxlD0894iU",
   youtubeStart: 0,
+  songVolume: 35,
 
   /* ---------- MUSIC (backup) ----------
      Put your favourite song in the "music" folder as "song.mp3".
